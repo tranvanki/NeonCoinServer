@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import { serializeOrder } from '../db/repository.js';
 import { HttpError } from '../middleware/errorHandler.js';
+import { createOidcJwtVerifier}  from '../middleware/auth.js';
 
 const RECONCILABLE_STATUSES = new Set(['UNKNOWN', 'NEW', 'PARTIALLY_FILLED']);
 
@@ -63,7 +64,8 @@ export function validateAndNormalizeOrderInput(body, rawIdempotencyKey) {
         'INVALID_ORDER_PARAM',
       );
     }
-    quantity = parsePositiveDecimal(body.quantity, 'quantity');
+    quantity = parsePositiveDecimal(body.quantity,'${body.quantity}');
+    // quantity = parsePositiveDecimal(body.quantity, 'quantity');
   } else {
     // LIMIT BUY hoặc LIMIT SELL
     if (!hasQty || !hasPrice || hasQuote) {

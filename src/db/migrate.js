@@ -2,10 +2,16 @@ import fs from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { getPool, closePool } from './pool.js';
 
+const MIGRATION_FILES = ['001_init.sql', '002_wallet.sql'];
+
 export async function runMigrations(pool = getPool()) {
-  const sqlPath = fileURLToPath(new URL('../../db/migrations/001_init.sql', import.meta.url));
-  const sql = await fs.readFile(sqlPath, 'utf8');
-  await pool.query(sql);
+  for (const filename of MIGRATION_FILES) {
+    const sqlPath = fileURLToPath(
+      new URL(`../../db/migrations/${filename}`, import.meta.url),
+    );
+    const sql = await fs.readFile(sqlPath, 'utf8');
+    await pool.query(sql);
+  }
 }
 
 const isDirectRun =

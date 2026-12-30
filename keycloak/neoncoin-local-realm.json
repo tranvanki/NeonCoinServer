@@ -35,6 +35,7 @@
         "post.logout.redirect.uris": "com.neoncoin.app://oauth2redirect##com.example.bitcoindataapp://oauth2redirect"
       },
       "defaultClientScopes": [
+        "basic",
         "web-origins",
         "acr",
         "profile",
@@ -68,6 +69,7 @@
       "firstName": "Alice",
       "lastName": "Trader",
       "email": "alice@neoncoin.local",
+      "realmRoles": ["default-roles-neoncoin-local"],
       "credentials": [
         {
           "type": "password",
@@ -83,6 +85,7 @@
       "firstName": "Bob",
       "lastName": "Holder",
       "email": "bob@neoncoin.local",
+      "realmRoles": ["default-roles-neoncoin-local"],
       "credentials": [
         {
           "type": "password",

@@ -19,6 +19,7 @@ export function signPayloadEd25519(payload, privateKeyPem = config.binance.priva
     );
   }
 
+
   if (privateKey.asymmetricKeyType !== 'ed25519') {
     throw new Error('BINANCE_ED25519_PRIVATE_KEY must contain an Ed25519 private key.');
   }

@@ -17,10 +17,12 @@ Chỉ `GET /` và `GET /health` mở công khai; endpoint `POST /buy` cũ đã b
 | `GET` | `/api/v1/watchlist` | Danh sách CoinGecko `coinIds` người dùng đang theo dõi |
 | `PUT` | `/api/v1/watchlist/:coinId` | Thêm coin vào watchlist (idempotent) |
 | `DELETE` | `/api/v1/watchlist/:coinId` | Xóa coin khỏi watchlist |
-| `GET` | `/api/v1/account/balances` | Đọc số dư Ví Demo trên Binance Spot Testnet |
-| `POST` | `/api/v1/orders` | Đặt lệnh Spot Testnet (bắt buộc header `Idempotency-Key`) |
-| `GET` | `/api/v1/orders` | Lịch sử lệnh của người dùng (tự đối chiếu các lệnh chưa ngã ngũ) |
-| `GET` | `/api/v1/orders/:id` | Chi tiết một lệnh và đối chiếu trực tiếp với Binance Testnet |
+| `GET` | `/api/v1/account/balances` | Đọc số dư Ví Demo trên Binance Spot Testnet (cần role `trader`) |
+| `POST` | `/api/v1/orders` | Đặt lệnh Spot Testnet (cần role `trader` và header `Idempotency-Key`) |
+| `GET` | `/api/v1/orders` | Lịch sử lệnh của người dùng (cần role `trader`) |
+| `GET` | `/api/v1/orders/:id` | Chi tiết một lệnh và đối chiếu trực tiếp với Binance Testnet (cần role `trader`) |
+
+Role được lưu trong `users.role`; tài khoản mới mặc định là `trader` để giữ nguyên luồng hiện tại. Tài khoản có role khác vẫn dùng được `/me` và watchlist, nhưng các API số dư/lệnh trả `403 FORBIDDEN`.
 
 ## Chạy Local (\$0 Stack)
 
@@ -28,7 +30,7 @@ Chỉ `GET /` và `GET /health` mở công khai; endpoint `POST /buy` cũ đã b
    ```powershell
    docker compose up -d
    ```
-2. Sao chép `.env.example` sang `.env` và điền `BINANCE_TESTNET_API_KEY` + `BINANCE_ED25519_PRIVATE_KEY` (tạo miễn phí tại `https://testnet.binance.vision`).
+2. Sao chép `.env.example` sang `.env` và điền `BINANCE_TESTNET_API_KEY` + `BINANCE_ED25519_PRIVATE_KEY` (tạo miễn phí tại `https://testnet.binance.vision`). Không commit `.env`; nếu khóa từng được đưa vào source/Git, hãy thu hồi chúng trên Binance Testnet và thay bằng khóa mới.
 3. Cài đặt gói, chạy migration và khởi động server:
    ```powershell
    npm.cmd install

@@ -17,6 +17,12 @@ function normalizeCoinId(raw) {
 
 export function createApiV1Router({ requireAuth, repo, binanceClient, orderService }) {
   const router = Router();
+  const requireTrader = (req, res, next) => {
+    if (!req.user || req.user.role !== 'trader') {
+      return next(new HttpError(403, 'Insufficient permissions', 'FORBIDDEN'));
+    }
+    return next();
+  };
 
   // Mọi route nghiệp vụ dưới /api/v1 đều bắt buộc xác thực Bearer JWT.
   router.use(requireAuth);
@@ -66,7 +72,7 @@ export function createApiV1Router({ requireAuth, repo, binanceClient, orderServi
     }
   });
 
-  router.get('/account/balances', async (req, res, next) => {
+  router.get('/account/balances', requireTrader, async (req, res, next) => {
     try {
       const snapshot = await binanceClient.getAccountBalances();
       res.json(snapshot);
@@ -75,7 +81,7 @@ export function createApiV1Router({ requireAuth, repo, binanceClient, orderServi
     }
   });
 
-  router.post('/orders', async (req, res, next) => {
+  router.post('/orders', requireTrader, async (req, res, next) => {
     try {
       const idempotencyKey = req.get('Idempotency-Key');
       const { httpStatus, payload } = await orderService.submitOrder(
@@ -89,7 +95,7 @@ export function createApiV1Router({ requireAuth, repo, binanceClient, orderServi
     }
   });
 
-  router.get('/orders', async (req, res, next) => {
+  router.get('/orders', requireTrader, async (req, res, next) => {
     try {
       const data = await orderService.listOrders(req.user.id, {
         limit: req.query.limit,
@@ -102,7 +108,7 @@ export function createApiV1Router({ requireAuth, repo, binanceClient, orderServi
     }
   });
 
-  router.get('/orders/:id', async (req, res, next) => {
+  router.get('/orders/:id', requireTrader, async (req, res, next) => {
     try {
       const data = await orderService.getOrderById(req.user.id, req.params.id);
       res.json(data);

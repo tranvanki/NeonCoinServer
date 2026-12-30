@@ -7,14 +7,14 @@ import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT } from 'jose';
 import { createApp } from '../src/app.js';
 import { assertBinanceTestnetUrl, loadConfig } from '../src/config/env.js';
 import { InMemoryRepository } from '../src/db/repository.js';
-import { createOidcJwtVerifier } from '../src/middleware/auth.middleware.js';
+import { createOidcJwtVerifier } from '../src/middleware/auth.js';
 import { createBinanceClient } from '../src/services/binance.service.js';
 import { buildSortedQuery, signParams } from '../src/utils/sign.js';
 
 const ISSUER = 'http://localhost:8080/realms/neoncoin-local';
 const AUDIENCE = 'neoncoin-api';
 
-async function setupTestHarness() {
+async function setupTestHarness({ repo = new InMemoryRepository() } = {}) {
   const { publicKey, privateKey } = await generateKeyPair('RS256');
   const wrongKeys = await generateKeyPair('RS256');
 
@@ -30,7 +30,6 @@ async function setupTestHarness() {
     jwks: localJwks,
   });
 
-  const repo = new InMemoryRepository();
   const binanceCalls = {
     balances: 0,
     placeOrder: [],
@@ -180,6 +179,44 @@ test('OIDC JWT verification: valid token succeeds; expired, wrong aud, wrong iss
     headers: { Authorization: `Bearer ${wrongSigToken}` },
   });
   assert.equal(wrongSigRes.status, 401);
+});
+
+test('Trader role is required for shared balances and order endpoints', async (t) => {
+  const repo = new InMemoryRepository();
+  const upsertUserFromClaims = repo.upsertUserFromClaims.bind(repo);
+  repo.upsertUserFromClaims = async (claims) => ({
+    ...(await upsertUserFromClaims(claims)),
+    role: 'viewer',
+  });
+  const h = await setupTestHarness({ repo });
+  t.after(() => h.close());
+
+  const token = await h.mintToken();
+  const headers = { Authorization: `Bearer ${token}` };
+
+  const balancesRes = await fetch(`${h.baseUrl}/api/v1/account/balances`, { headers });
+  assert.equal(balancesRes.status, 403);
+
+  const ordersRes = await fetch(`${h.baseUrl}/api/v1/orders`, { headers });
+  assert.equal(ordersRes.status, 403);
+
+  const submitOrderRes = await fetch(`${h.baseUrl}/api/v1/orders`, {
+    method: 'POST',
+    headers: {
+      ...headers,
+      'Idempotency-Key': 'idem-viewer-order-0001',
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      symbol: 'BTCUSDT',
+      side: 'BUY',
+      type: 'MARKET',
+      quoteOrderQty: 25,
+    }),
+  });
+  assert.equal(submitOrderRes.status, 403);
+  assert.equal(h.binanceCalls.balances, 0);
+  assert.equal(h.binanceCalls.placeOrder.length, 0);
 });
 
 test('Watchlist sync: idempotent merge without duplicates and strict isolation between users', async (t) => {
@@ -432,6 +469,13 @@ test('Timeout sets UNKNOWN status and reconciles against Binance before allowing
 });
 
 test('Mainnet URL security block and Ed25519 signature verification', () => {
+  const configWithoutBinanceCredentials = loadConfig(
+    { NODE_ENV: 'test' },
+    { requireSecrets: false },
+  );
+  assert.equal(configWithoutBinanceCredentials.binance.apiKey, '');
+  assert.equal(configWithoutBinanceCredentials.binance.privateKeyPem, '');
+
   assert.throws(
     () => assertBinanceTestnetUrl('https://api.binance.com', 'REST'),
     /SECURITY BLOCK/,

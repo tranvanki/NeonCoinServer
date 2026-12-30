@@ -96,7 +96,15 @@ sequenceDiagram
 - The database lookup/upsert persists the application's user profile, not the bearer token.
 - API identity is never accepted from a request body, query parameter, or client-supplied user ID.
 - A valid token is accepted until it expires, subject to key availability/rotation and the configured issuer/audience. There is no per-user token-revocation lookup in the current API.
-- Authentication is distinct from authorization. The current API authenticates every `/api/v1` request but does not implement role-based route policies; the database role defaults to `trader`.
+- Authentication is distinct from authorization. Every `/api/v1` request is authenticated; balance and order routes additionally require the persisted `trader` role. The database role defaults to `trader` to preserve current account behavior.
+
+### Logout behavior and limits
+
+- **Client behavior:** Mobile logout calls Keycloak end-session with the ID token and post-logout redirect, then clears saved tokens and account-scoped local data. A Keycloak end-session error is logged, but does not prevent local logout.
+- **Failure mode:** Secure-storage deletion errors are also logged but not returned to the logout flow. The app can therefore show a signed-out state while a token remains on the device and is restored on a later launch.
+- **Backend behavior:** There is no logout or token-revocation endpoint, and the API does not store active sessions or access tokens. Mobile logout does not invalidate tokens already issued.
+- **Business impact:** The user can leave the authenticated app state without ending the Keycloak browser SSO session. The API may continue accepting an otherwise valid token until expiry. The checked-in local realm sets a 900-second access-token lifetime; production lifetime depends on its Keycloak configuration. Logout also does not delete or disable either user account.
+- **Operational check:** If the app shows signed out but the next login does not request credentials, check the Keycloak end-session result and the deployed post-logout redirect configuration. Report local logout and identity-provider logout as separate outcomes.
 
 ### Authentication failure behavior
 
@@ -105,6 +113,7 @@ sequenceDiagram
 | Missing or malformed Bearer header | `401`, `UNAUTHORIZED` |
 | Invalid signature, expired token, wrong issuer/audience | `401`, `UNAUTHORIZED` |
 | Missing `iss` or `sub` | `401`, `UNAUTHORIZED` |
+| Authenticated user lacks the required `trader` role | `403`, `FORBIDDEN` |
 | Repository or unexpected middleware failure | Forward to the shared error handler |
 
 The verifier failure response deliberately does not disclose cryptographic or token-validation details.
@@ -120,10 +129,10 @@ Only the health and static landing routes are public. All listed `/api/v1` route
 | `GET` | `/api/v1/watchlist` | List the authenticated user's watchlist |
 | `PUT` | `/api/v1/watchlist/:coinId` | Add a coin idempotently |
 | `DELETE` | `/api/v1/watchlist/:coinId` | Remove a coin |
-| `GET` | `/api/v1/account/balances` | Read Testnet balances |
-| `POST` | `/api/v1/orders` | Submit a Testnet order; requires `Idempotency-Key` |
-| `GET` | `/api/v1/orders` | List the authenticated user's orders |
-| `GET` | `/api/v1/orders/:id` | Read and reconcile one of the authenticated user's orders |
+| `GET` | `/api/v1/account/balances` | Read Testnet balances; requires `trader` role |
+| `POST` | `/api/v1/orders` | Submit a Testnet order; requires `trader` role and `Idempotency-Key` |
+| `GET` | `/api/v1/orders` | List the authenticated user's orders; requires `trader` role |
+| `GET` | `/api/v1/orders/:id` | Read and reconcile one of the authenticated user's orders; requires `trader` role |
 
 ## 6. Persistence model
 
@@ -162,5 +171,5 @@ The Binance client rejects non-Testnet hostnames and signs exchange requests ser
 - Add readiness checks that fail traffic when PostgreSQL or required configuration is unavailable; startup currently continues after migration failure.
 - Add rate limits at the API edge and configure Keycloak brute-force protections for deployed environments.
 - Pin and regularly update runtime/container images, and verify the actual deployed Node.js patch version.
-- Define explicit authorization policies if roles or permissions are introduced.
-- Decide on a revocation strategy if immediate token invalidation is required; the current stateless design relies on access-token expiry and signing-key management.
+- Assign non-trader roles through a trusted administrative process when read-only or other permission tiers are needed; do not accept roles from client-controlled claims or request fields.
+- Confirm whether product logout means local sign-out, Keycloak SSO termination, or immediate access-token revocation. The current API supports the first through the mobile client; it does not provide immediate token revocation. Select and document a revocation strategy before promising immediate invalidation.

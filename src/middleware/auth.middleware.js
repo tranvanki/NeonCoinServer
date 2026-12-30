@@ -1,26 +1,17 @@
-import { createRemoteJWKSet, jwtVerify } from 'jose';
-import { config } from '../config/env.js';
+// import { createRemoteJWKSet, jwtVerify } from 'jose';
+// import { config } from '../config/env.js';
 
-export function createOidcJwtVerifier({
-  issuer = config.oidc.issuer,
-  audience = config.oidc.audience,
-  jwksUri = config.oidc.jwksUri,
-  jwks = null,
-} = {}) {
-  const keySet = jwks || createRemoteJWKSet(new URL(jwksUri));
-  return async function verifyAccessToken(token) {
-    const { payload } = await jwtVerify(token, keySet, {
-      issuer,
-      audience,
-    });
-    return payload;
-  };
-}
-
+// import { createOidcVerifier } from './auth.js';
+//ham toan middleware: check header cua token => check authorize
 export function createAuthMiddleware({ repo, verifyAccessToken }) {
-  return async function requireAuth(req, res, next) {
+  //repo: Tầng Repository giao tiếp với Database
+  //verifyAccessToken: Hàm kiểm tra token
+  return async function requireAuth(req, res, next) {//ham factory 
     try {
+  //1. Lấy và tách chuỗi Token từ HTTP Header:
+
       const authHeader = req.get('Authorization') || '';
+  //Kiểm tra xem header có đúng chuẩn Bearer <chuỗi_token> không
       const match = /^Bearer\s+(\S+)$/i.exec(authHeader.trim());
       if (!match) {
         return res.status(401).json({
@@ -28,9 +19,10 @@ export function createAuthMiddleware({ repo, verifyAccessToken }) {
           code: 'UNAUTHORIZED',
         });
       }
-
+ 
       let payload;
       try {
+        //xac thuc token 
         payload = await verifyAccessToken(match[1]);
       } catch {
         return res.status(401).json({
@@ -38,7 +30,9 @@ export function createAuthMiddleware({ repo, verifyAccessToken }) {
           code: 'UNAUTHORIZED',
         });
       }
-
+//kiem tra dinh danh bat buoc:OIDC Claims
+//Issuer +payload.sub (Subject - ID duy nhất của user tại hệ thống IdP
+//Nếu token thiếu 1 trong 2 trường này -> token không đủ  định danh
       const issuer = typeof payload.iss === 'string' ? payload.iss.trim() : '';
       const subject = typeof payload.sub === 'string' ? payload.sub.trim() : '';
       if (!issuer || !subject) {

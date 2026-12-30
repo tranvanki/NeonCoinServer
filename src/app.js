@@ -1,8 +1,10 @@
 import express from 'express';
+//dependencies 
 import { fileURLToPath } from 'node:url';
 import { getPool } from './db/pool.js';
 import { PostgresRepository } from './db/repository.js';
-import { createOidcJwtVerifier, createAuthMiddleware } from './middleware/auth.middleware.js';
+import { createAuthMiddleware } from './middleware/auth.middleware.js';
+import { createOidcJwtVerifier } from './middleware/auth.js';
 import { notFound, errorHandler } from './middleware/errorHandler.js';
 import { createBinanceClient } from './services/binance.service.js';
 import { createOrderService } from './services/order.service.js';
