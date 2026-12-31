@@ -9,35 +9,38 @@ permissions:
   contents: read
 
 jobs:
+  node:
+    name: Node.js tests
+    runs-on: ubuntu-latest
+    env:
+      NODE_ENV: test
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+      - run: npm test
+
   flutter:
     name: Flutter checks
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - name: Clone Flutter app
+        run: git clone --depth 1 --branch main https://github.com/tranvanki/NeonCoin.git flutter-app
 
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
 
       - run: flutter pub get
+        working-directory: flutter-app
+
       - run: flutter analyze --no-pub
+        working-directory: flutter-app
+
       - run: flutter test --no-pub
-
-  node:
-    name: Node.js tests
-    runs-on: ubuntu-latest
-    steps:
-      - name: Clone backend
-        run: git clone --depth 1 --branch main https://github.com/tranvanki/NeonCoinServer.git backend
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: backend/package-lock.json
-
-      - run: npm ci
-        working-directory: backend
-
-      - run: npm test
-        working-directory: backend
+        working-directory: flutter-app

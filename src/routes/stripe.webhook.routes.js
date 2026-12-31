@@ -32,9 +32,9 @@ export function createStripeWebhookRouter({ repo, stripeService }) {
         payload: obj,
       });
 
-      if (!isNew) {
-        return res.json({ received: true, duplicate: true });
-      }
+      // if (!isNew) {
+      //   return res.json({ received: true, duplicate: true });
+      // }
 
       if (
         event.type === 'checkout.session.completed' &&
